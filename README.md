@@ -5,7 +5,7 @@ ROMs whose Themes app has no import button. It does what
 [MTZ Tester](https://play.google.com/store/apps/details?id=com.arteneta.miuithemetester) does, as
 a small open-source app with no ads.
 
-<img src="docs/screenshot.png" width="270" alt="MTZ Applier with a theme opened, ready to apply">
+<img src="docs/screenshot.png" width="270" alt="MTZ Applier with a theme opened, ready to apply"> <img src="docs/about.png" width="270" alt="The About page: developer, source code, support and legal">
 
 ## Using it
 
@@ -20,6 +20,10 @@ a small open-source app with no ads.
 
 The **Theme kept** notification has **Reapply**, to hand the theme to Themes again after it switched
 back, and **Stop**.
+
+The **ⓘ** button opens **About**: the developer, the source code, where to report a problem, and
+the legal notes (privacy, open-source licenses, and that the app isn't affiliated with Xiaomi).
+The app has no internet permission and collects no data.
 
 ## How it works
 
@@ -77,7 +81,7 @@ app/src/main/java/dev/mtzapplier/
   ReapplyActivity.kt  the notification's Reapply action
   KeepAlive.kt        battery optimization and HyperOS Autostart settings
   MainActivity.kt     opens themes from the picker, "Open with" and "Share"
-  ui/                 Compose screen and theme
+  ui/                 Compose screens (main, About) in Material 3 Expressive
 ```
 
 ## Known limits

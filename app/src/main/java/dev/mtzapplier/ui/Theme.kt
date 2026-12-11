@@ -2,7 +2,9 @@ package dev.mtzapplier.ui
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -11,7 +13,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-/** Wallpaper colors on Android 12+, a warm orange scheme before that. */
+/**
+ * Material 3 Expressive: wallpaper colors on Android 12+ (a warm orange scheme before that) and
+ * the expressive motion scheme, whose springs overshoot a little.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
@@ -28,5 +34,5 @@ fun AppTheme(content: @Composable () -> Unit) {
             primaryContainer = Color(0xFFFFDCC2), onPrimaryContainer = Color(0xFF2E1500),
         )
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialExpressiveTheme(colorScheme = scheme, motionScheme = MotionScheme.expressive(), content = content)
 }
