@@ -70,6 +70,38 @@ Release signing reads `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `AND
 tests, builds the debug APK and attaches it to the run (Artifacts → `MTZ-Applier-debug`), so you
 can install a build without setting up Android Studio.
 
+### Releases
+
+Two workflows publish a signed release APK to GitHub Releases. Neither runs on push; start them
+from **Actions → Release / Prerelease → Run workflow**:
+
+- **Release** takes a version such as `1.2.0`, tags `v1.2.0` and publishes it as the latest release.
+- **Prerelease** takes the version it leads up to, such as `1.2.0`, and publishes
+  `v1.2.0-pre.<run number>` as a prerelease.
+
+Both run the unit tests, build the minified APK (`MTZ-Applier-<version>.apk`) with the commit count
+as its version code, check that it isn't signed with the debug key, and attach it with generated
+release notes. They share `.github/workflows/publish.yml`.
+
+Every release is signed with the same key, so a new APK installs as an update over the old one.
+The key comes from four repository secrets (**Settings → Secrets and variables → Actions**):
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | the keystore file, base64-encoded (`base64 -w0 release.jks`) |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
+| `ANDROID_KEY_ALIAS` | the key's alias |
+| `ANDROID_KEY_PASSWORD` | the key's password |
+
+To make a key:
+
+```sh
+keytool -genkeypair -keystore release.jks -alias mtzapplier -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Keep a backup of the keystore and its passwords: without them, later releases can't update
+installed copies.
+
 ## Project layout
 
 ```
