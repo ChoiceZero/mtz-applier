@@ -186,6 +186,14 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         say("Imported ${p.title}.")
     }
 
+    /** Opens a theme made elsewhere in the app (icons from Convert) for editing. */
+    fun importFile(file: File) = task("Importing…") {
+        val p = withContext(io) { library.importFile(file, file.name) }
+        refreshProjects()
+        openProject(p)
+        say("Imported ${p.title}.")
+    }
+
     fun duplicate(id: String) = task("Duplicating…") {
         withContext(io) { library.project(id)?.let { library.duplicate(it) } }
         refreshProjects()
