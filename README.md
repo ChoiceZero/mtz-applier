@@ -25,6 +25,41 @@ The **ⓘ** button opens **About**: the developer, the source code, where to rep
 the legal notes (privacy, open-source licenses, and that the app isn't affiliated with Xiaomi).
 The app has no internet permission and collects no data.
 
+## Theme editor
+
+The **Editor** tab in the pill-shaped bar at the bottom makes themes from scratch or edits existing
+ones, in the spirit of theme editors such as ChaoMe. Every change is a step you can undo or redo,
+and the theme page shows a live preview of the home screen, lock screen and icons, with a
+before/after slider against the theme as it was opened.
+
+<img src="docs/editor-library.png" width="200" alt="The theme library with three themes and the pill-shaped navigation bar"> <img src="docs/editor-project.png" width="200" alt="A theme's page: home screen preview, Apply to this phone, Save .mtz and Share"> <img src="docs/editor-lockscreen.png" width="200" alt="The lock screen builder with a stacked clock over a depth layer"> <img src="docs/editor-maml.png" width="200" alt="The MAML code editor with its live preview">
+
+- **Start** from a light, dark, blank or font-only template, open a `.mtz`, `.zip` or `.bak`
+  (store themes with `.mrm`/`.mrc` rights files are refused), or edit the theme opened in Apply.
+- **Library**: search, sort, duplicate, delete, share and compare two themes side by side.
+- **Look**: details with translations and the system version; home and lock wallpapers; a lock
+  screen builder (clock style, date, text, depth layer, separate dark mode); always-on display;
+  2×4 and 2×2 clock widgets; launcher, status bar, notification shade, Control Center, volume and
+  navigation bar colors, sizes and pictures; a palette, also taken from the wallpaper; presets;
+  fingerprint icon and unlock animation; system fonts with weights; ringtones, system sounds and
+  boot animation; contacts, dialer, Messaging, call screen, power menu, recents and app
+  backgrounds; hiding status bar icons.
+- **Icons**: pick a picture or two layers per app, import a zip or folder of pictures (named by
+  package or app name), reshape the apps' own icons, use an installed ADW/Nova icon pack, give
+  unthemed apps a shape and plate, batch effects (shape, size, plate, saturation, tint, shadow,
+  border), Monet-style icons, and dynamic icons.
+- **Advanced**: a file browser for every file in the theme, an XML editor, every value in every
+  `theme_values.xml`, the catalogue of names themes can change, a nine-patch editor, and a MAML
+  code editor with a live preview.
+- **Tools**: a theme checker, store preview images, combining parts of another theme, and
+  converting for another MIUI or HyperOS version.
+- **Finish**: **Save .mtz**, **Share**, or **Apply to this phone**, which hands the theme to the
+  Apply tab.
+
+A theme being edited is an unpacked folder in the app's storage. Parts that are nested zips in a
+`.mtz` (icons, lock screen, each app's package) are plain folders while editing and are zipped
+again on export, with `description.xml` first.
+
 ## How it works
 
 Outside China the Themes app only installs store themes. Theme tools get in through
@@ -112,8 +147,21 @@ app/src/main/java/dev/mtzapplier/
   ThemeKeeper.kt      Keep theme: the service that aborts CHECK_TIME_UP, and its restarter
   ReapplyActivity.kt  the notification's Reapply action
   KeepAlive.kt        battery optimization and HyperOS Autostart settings
-  MainActivity.kt     opens themes from the picker, "Open with" and "Share"
-  ui/                 Compose screens (main, About) in Material 3 Expressive
+  MainActivity.kt     the Apply and Editor tabs; opens themes from the picker, "Open with" and "Share"
+  editor/             the theme editor's model, with no UI
+    ThemeProject.kt     an unpacked theme, and its undo/redo journal
+    ThemeArchive.kt     unpacks and packs .mtz files, nested zips included
+    ThemeXml.kt         description.xml and theme_values.xml
+    Maml.kt             MAML: expressions, and the lock screen, AOD, clock and dynamic icon builders
+    Catalog.kt          the values, pictures and sounds each editor screen changes
+    ThemeTools.kt       convert, combine, palettes, presets, nine-patches, the theme checker
+    Images.kt, IconTools.kt, Apps.kt   pictures, icon effects, installed apps and icon packs
+    Previews.kt         the home, lock screen and icon previews
+    ProjectLibrary.kt   the saved themes, templates, import and export
+    EditorViewModel.kt  the editor's state, screens and steps
+  ui/                 Compose screens in Material 3 Expressive
+    PillNavBar.kt       the floating pill-shaped tab bar
+    editor/             the editor's screens
 ```
 
 ## Known limits
@@ -121,5 +169,9 @@ app/src/main/java/dev/mtzapplier/
 - Tested on Android 16 and Android 9 emulators against a stand-in Themes app that records what it
   receives, not yet on a Xiaomi phone.
 - Themes may refuse a theme written for a newer or older theme engine (`uiVersion`) than it runs.
+- The editor writes the file paths, value names and `uiVersion` numbers that published themes use,
+  but which ones a given MIUI or HyperOS version reads hasn't been checked on a Xiaomi phone yet.
+  The MAML preview draws the common elements (images, text, clocks, shapes), not every MAML
+  feature.
 
 The app and notification icon is Material Symbols "palette" (Apache 2.0).

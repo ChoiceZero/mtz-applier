@@ -18,17 +18,54 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
+import dev.mtzapplier.editor.EditorEvent
+import dev.mtzapplier.editor.EditorRoute
+import dev.mtzapplier.editor.EditorViewModel
 import dev.mtzapplier.ui.AboutScreen
 import dev.mtzapplier.ui.AppTheme
+import dev.mtzapplier.ui.LocalNavBarSpace
 import dev.mtzapplier.ui.MainScreen
+import dev.mtzapplier.ui.NavBarSpace
+import dev.mtzapplier.ui.NavTab
+import dev.mtzapplier.ui.PillNavBar
+import dev.mtzapplier.ui.editor.EditorTab
+
+private val TABS = listOf(
+    NavTab("Apply", Icons.Outlined.Palette, Icons.Rounded.Palette),
+    NavTab("Editor", Icons.Outlined.Edit, Icons.Rounded.Edit),
+)
 
 class MainActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels()
+    private val editor: EditorViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,34 +74,89 @@ class MainActivity : ComponentActivity() {
         setContent {
             AppTheme {
                 var about by rememberSaveable { mutableStateOf(false) }
-                BackHandler(enabled = about) { about = false }
-                AnimatedContent(
-                    targetState = about,
-                    transitionSpec = {
-                        val direction = if (targetState) 1 else -1
-                        (slideInHorizontally { it / 4 * direction } + fadeIn()) togetherWith
-                            (slideOutHorizontally { -it / 4 * direction } + fadeOut())
-                    },
-                    label = "screen",
-                ) { showAbout ->
-                    if (showAbout) {
-                        AboutScreen(onBack = { about = false }, onOpenIntent = ::open)
-                    } else {
-                        MainScreen(
-                            model = model,
-                            // Applying turns Keep theme on too, and both need its notification shown.
-                            onApply = { method ->
+                var tab by rememberSaveable { mutableIntStateOf(0) }
+                val snackbar = remember { SnackbarHostState() }
+                LaunchedEffect(Unit) {
+                    editor.messages.collect { m ->
+                        snackbar.currentSnackbarData?.dismiss()
+                        val result = snackbar.showSnackbar(m.text, actionLabel = if (m.undoable) "Undo" else null, duration = SnackbarDuration.Short)
+                        if (result == SnackbarResult.ActionPerformed) editor.undo()
+                    }
+                }
+                LaunchedEffect(Unit) {
+                    editor.events.collect { e ->
+                        when (e) {
+                            is EditorEvent.Launch -> open(e.intent)
+                            is EditorEvent.Apply -> {
                                 askForNotifications()
-                                model.apply(method)
-                            },
-                            onKeeper = { on ->
-                                if (on) askForNotifications()
-                                model.setKeeper(on)
-                            },
-                            onOpenIntent = ::open,
-                            onAbout = { about = true },
+                                model.openAndApply(Uri.fromFile(e.file))
+                                tab = 0
+                            }
+                        }
+                    }
+                }
+                BackHandler(enabled = about) { about = false }
+                BackHandler(enabled = !about && tab == 1 && editor.routes.size <= 1) { tab = 0 }
+                val showNav = !about && (tab == 0 || editor.route == EditorRoute.Library)
+                Box(Modifier.fillMaxSize()) {
+                    AnimatedContent(
+                        targetState = about,
+                        transitionSpec = {
+                            val direction = if (targetState) 1 else -1
+                            (slideInHorizontally { it / 4 * direction } + fadeIn()) togetherWith
+                                (slideOutHorizontally { -it / 4 * direction } + fadeOut())
+                        },
+                        label = "screen",
+                    ) { showAbout ->
+                        if (showAbout) {
+                            AboutScreen(onBack = { about = false }, onOpenIntent = ::open)
+                        } else {
+                            CompositionLocalProvider(LocalNavBarSpace provides if (showNav) NavBarSpace else 0.dp) {
+                                AnimatedContent(targetState = tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { t ->
+                                    if (t == 0) {
+                                        MainScreen(
+                                            model = model,
+                                            // Applying turns Keep theme on too, and both need its notification shown.
+                                            onApply = { method ->
+                                                askForNotifications()
+                                                model.apply(method)
+                                            },
+                                            onKeeper = { on ->
+                                                if (on) askForNotifications()
+                                                model.setKeeper(on)
+                                            },
+                                            onOpenIntent = ::open,
+                                            onAbout = { about = true },
+                                            onEdit = {
+                                                editor.importApplied()
+                                                tab = 1
+                                            },
+                                        )
+                                    } else {
+                                        EditorTab(editor)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = showNav,
+                        enter = slideInVertically { it } + fadeIn(),
+                        exit = slideOutVertically { it } + fadeOut(),
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    ) {
+                        PillNavBar(
+                            tabs = TABS,
+                            selected = tab,
+                            onSelect = { tab = it },
+                            modifier = Modifier.navigationBarsPadding().padding(bottom = 16.dp),
                         )
                     }
+                    SnackbarHost(
+                        snackbar,
+                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                            .padding(bottom = if (showNav) NavBarSpace else 16.dp),
+                    )
                 }
             }
         }

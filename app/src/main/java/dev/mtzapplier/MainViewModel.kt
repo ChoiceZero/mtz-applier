@@ -52,6 +52,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _messages.send("Opened ${loaded.info.title ?: loaded.file.name}. Tap Apply.")
     }
 
+    /** Opens the theme at [uri] and sends it to Themes right away (the editor's Apply). */
+    fun openAndApply(uri: Uri) = work {
+        val loaded = try {
+            withContext(Dispatchers.IO) { SavedTheme.import(app, uri) }
+        } catch (e: NotAThemeException) {
+            _messages.send(e.message ?: "This file isn't a theme.")
+            return@work
+        }
+        _theme.value = loaded
+        val handoff = withContext(Dispatchers.IO) { SavedTheme.apply(app) } ?: return@work
+        _messages.send(handoff.message(reapplied = false))
+        refresh()
+    }
+
     fun apply(method: ApplyMethod) = work {
         val handoff = withContext(Dispatchers.IO) { SavedTheme.apply(app, method) }
         if (handoff == null) {

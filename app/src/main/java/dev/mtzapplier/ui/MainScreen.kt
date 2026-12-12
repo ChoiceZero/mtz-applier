@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.FormatPaint
 import androidx.compose.material.icons.rounded.Palette
@@ -46,6 +47,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -85,6 +87,7 @@ fun MainScreen(
     onKeeper: (Boolean) -> Unit,
     onOpenIntent: (Intent) -> Unit,
     onAbout: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     val context = LocalContext.current
     val theme by model.theme.collectAsStateWithLifecycle()
@@ -118,14 +121,14 @@ fun MainScreen(
                 scrollBehavior = scroll,
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = LocalNavBarSpace.current)) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
                 top = padding.calculateTopPadding() + 8.dp,
-                bottom = padding.calculateBottomPadding() + 24.dp,
+                bottom = padding.calculateBottomPadding() + LocalNavBarSpace.current + 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -136,7 +139,7 @@ fun MainScreen(
                     if (loaded == null) {
                         EmptyCard(busy, pick)
                     } else {
-                        ThemeCard(loaded, busy, onApply = onApply, onPick = pick)
+                        ThemeCard(loaded, busy, onApply = onApply, onPick = pick, onEdit = onEdit)
                     }
                 }
             }
@@ -208,7 +211,7 @@ private fun EmptyCard(busy: Boolean, onPick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ThemeCard(theme: LoadedTheme, busy: Boolean, onApply: (ApplyMethod) -> Unit, onPick: () -> Unit) {
+private fun ThemeCard(theme: LoadedTheme, busy: Boolean, onApply: (ApplyMethod) -> Unit, onPick: () -> Unit, onEdit: () -> Unit) {
     val context = LocalContext.current
     val info = theme.info
     Card {
@@ -297,6 +300,16 @@ private fun ThemeCard(theme: LoadedTheme, busy: Boolean, onApply: (ApplyMethod) 
                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                     Text("Another")
                 }
+            }
+            OutlinedButton(
+                onClick = onEdit,
+                enabled = !busy,
+                shapes = ButtonDefaults.shapes(),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            ) {
+                Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                Text("Edit in the theme editor")
             }
         }
     }

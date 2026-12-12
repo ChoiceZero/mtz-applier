@@ -13,6 +13,23 @@
         <package android:name="com.android.thememanager" />
         <!-- HyperOS's Autostart settings, for the "Keep theme" service. -->
         <package android:name="com.miui.securitycenter" />
+        <!-- The editor: home screen apps whose icons a theme replaces, and icon packs. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="org.adw.launcher.THEMES" />
+        </intent>
+        <intent>
+            <action android:name="com.novalauncher.THEME" />
+        </intent>
+        <intent>
+            <action android:name="com.gau.go.launcherex.theme" />
+        </intent>
+        <intent>
+            <action android:name="com.teslacoilsw.launcher.THEME" />
+        </intent>
     </queries>
 
     <application
@@ -68,6 +85,17 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the theme the user applied from being reverted to the default by the system Themes app" />
         </service>
+
+        <!-- Shares themes packed by the editor. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <receiver
             android:name=".ThemeKeeperRestarter"
