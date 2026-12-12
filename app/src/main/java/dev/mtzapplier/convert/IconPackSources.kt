@@ -59,7 +59,7 @@ object IconPackSources {
             if (d != null) {
                 val png = runCatching { Images.png(Images.fromDrawable(d, READ_SIZE)) }.getOrNull()
                 if (png != null) {
-                    val out = File(work, IconPackFormats.drawableName(name, drawables.keys) + ".png")
+                    val out = File(work, IconPackFormats.drawableName(name, drawables.values.map { it.nameWithoutExtension }) + ".png")
                     out.writeBytes(png)
                     drawables[name] = out
                 }

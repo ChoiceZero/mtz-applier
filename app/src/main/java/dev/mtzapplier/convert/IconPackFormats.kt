@@ -201,7 +201,7 @@ object IconPackFormats {
             val drawables = LinkedHashMap<String, File>()
             for (name in wanted) {
                 val e = pictures[name] ?: continue
-                val out = File(work, drawableName(name, drawables.keys) + "." + e.name.substringAfterLast('.').lowercase())
+                val out = File(work, drawableName(name, drawables.values.map { it.nameWithoutExtension }) + "." + e.name.substringAfterLast('.').lowercase())
                 z.getInputStream(e).use { input -> out.outputStream().use { copyBounded(input, it, MAX_BYTES) } }
                 drawables[name] = out
             }
