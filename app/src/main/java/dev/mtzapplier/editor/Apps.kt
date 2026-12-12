@@ -55,16 +55,18 @@ object IconPacks {
 
     private fun resources(context: Context, pack: String): Resources = context.packageManager.getResourcesForApplication(pack)
 
+    fun filter(context: Context, pack: String): IconPackFilter = filter(resources(context, pack), pack)
+
+    /** The pack's `appfilter.xml`, from [res] (an installed pack's, or an `.apk` file's). */
     @SuppressLint("DiscouragedApi") // Icon packs are only addressable by resource name.
-    fun filter(context: Context, pack: String): IconPackFilter {
-        val res = resources(context, pack)
+    fun filter(res: Resources, pack: String): IconPackFilter {
         val parser: XmlPullParser = res.getIdentifier("appfilter", "xml", pack).takeIf { it != 0 }?.let { res.getXml(it) }
             ?: runCatching {
                 val input = res.assets.open("appfilter.xml")
                 XmlPullParserFactory.newInstance().newPullParser().apply { setInput(input, "utf-8") }
             }.getOrNull()
             ?: return IconPackFilter(emptyMap(), null, null, null, 1f)
-        val icons = HashMap<String, String>()
+        val icons = LinkedHashMap<String, String>()
         var back: String? = null
         var mask: String? = null
         var upon: String? = null
@@ -92,9 +94,11 @@ object IconPacks {
         return IconPackFilter(icons, back, mask, upon, scale)
     }
 
+    fun drawable(context: Context, pack: String, name: String): Drawable? =
+        runCatching { drawable(resources(context, pack), pack, name) }.getOrNull()
+
     @SuppressLint("DiscouragedApi")
-    fun drawable(context: Context, pack: String, name: String): Drawable? = runCatching {
-        val res = resources(context, pack)
+    fun drawable(res: Resources, pack: String, name: String): Drawable? = runCatching {
         val id = res.getIdentifier(name, "drawable", pack).takeIf { it != 0 } ?: res.getIdentifier(name, "mipmap", pack)
         if (id == 0) null else res.getDrawable(id, null)
     }.getOrNull()

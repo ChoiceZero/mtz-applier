@@ -28,8 +28,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,6 +48,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
+import dev.mtzapplier.convert.ConvertEvent
+import dev.mtzapplier.convert.ConvertViewModel
 import dev.mtzapplier.editor.EditorEvent
 import dev.mtzapplier.editor.EditorRoute
 import dev.mtzapplier.editor.EditorViewModel
@@ -56,16 +60,22 @@ import dev.mtzapplier.ui.MainScreen
 import dev.mtzapplier.ui.NavBarSpace
 import dev.mtzapplier.ui.NavTab
 import dev.mtzapplier.ui.PillNavBar
+import dev.mtzapplier.ui.convert.ConvertScreen
 import dev.mtzapplier.ui.editor.EditorTab
 
 private val TABS = listOf(
     NavTab("Apply", Icons.Outlined.Palette, Icons.Rounded.Palette),
     NavTab("Editor", Icons.Outlined.Edit, Icons.Rounded.Edit),
+    NavTab("Convert", Icons.Outlined.SwapHoriz, Icons.Rounded.SwapHoriz),
 )
+
+private const val APPLY_TAB = 0
+private const val EDITOR_TAB = 1
 
 class MainActivity : ComponentActivity() {
     private val model: MainViewModel by viewModels()
     private val editor: EditorViewModel by viewModels()
+    private val converter: ConvertViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,20 +94,43 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 LaunchedEffect(Unit) {
+                    converter.messages.collect { m ->
+                        snackbar.currentSnackbarData?.dismiss()
+                        snackbar.showSnackbar(m, duration = SnackbarDuration.Long)
+                    }
+                }
+                LaunchedEffect(Unit) {
+                    converter.events.collect { e ->
+                        when (e) {
+                            is ConvertEvent.Launch -> open(e.intent)
+                            is ConvertEvent.Apply -> {
+                                askForNotifications()
+                                model.openAndApply(Uri.fromFile(e.file))
+                                tab = APPLY_TAB
+                            }
+                            is ConvertEvent.Edit -> {
+                                editor.importFile(e.file)
+                                tab = EDITOR_TAB
+                            }
+                        }
+                    }
+                }
+                LaunchedEffect(Unit) {
                     editor.events.collect { e ->
                         when (e) {
                             is EditorEvent.Launch -> open(e.intent)
                             is EditorEvent.Apply -> {
                                 askForNotifications()
                                 model.openAndApply(Uri.fromFile(e.file))
-                                tab = 0
+                                tab = APPLY_TAB
                             }
                         }
                     }
                 }
                 BackHandler(enabled = about) { about = false }
-                BackHandler(enabled = !about && tab == 1 && editor.routes.size <= 1) { tab = 0 }
-                val showNav = !about && (tab == 0 || editor.route == EditorRoute.Library)
+                BackHandler(enabled = !about && tab == EDITOR_TAB && editor.routes.size <= 1) { tab = APPLY_TAB }
+                BackHandler(enabled = !about && tab > EDITOR_TAB) { tab = APPLY_TAB }
+                val showNav = !about && (tab != EDITOR_TAB || editor.route == EditorRoute.Library)
                 Box(Modifier.fillMaxSize()) {
                     AnimatedContent(
                         targetState = about,
@@ -113,7 +146,7 @@ class MainActivity : ComponentActivity() {
                         } else {
                             CompositionLocalProvider(LocalNavBarSpace provides if (showNav) NavBarSpace else 0.dp) {
                                 AnimatedContent(targetState = tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { t ->
-                                    if (t == 0) {
+                                    if (t == APPLY_TAB) {
                                         MainScreen(
                                             model = model,
                                             // Applying turns Keep theme on too, and both need its notification shown.
@@ -129,11 +162,13 @@ class MainActivity : ComponentActivity() {
                                             onAbout = { about = true },
                                             onEdit = {
                                                 editor.importApplied()
-                                                tab = 1
+                                                tab = EDITOR_TAB
                                             },
                                         )
-                                    } else {
+                                    } else if (t == EDITOR_TAB) {
                                         EditorTab(editor)
+                                    } else {
+                                        ConvertScreen(converter)
                                     }
                                 }
                             }

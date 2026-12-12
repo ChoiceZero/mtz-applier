@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Themes packed for sharing from the editor. -->
+<!-- Themes packed for sharing from the editor, and icon packs from Convert. -->
 <paths>
     <cache-path name="share" path="share/" />
+    <cache-path name="convert" path="convert/out/" />
 </paths>

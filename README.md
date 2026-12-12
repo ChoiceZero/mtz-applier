@@ -60,6 +60,30 @@ A theme being edited is an unpacked folder in the app's storage. Parts that are 
 `.mtz` (icons, lock screen, each app's package) are plain folders while editing and are zipped
 again on export, with `description.xml` first.
 
+## Converting icon packs
+
+The **Convert** tab turns an icon pack in one format into another.
+
+<img src="docs/convert-start.png" width="200" alt="The Convert tab: open an icon pack, installed packs, and the formats it reads"> <img src="docs/convert-pack.png" width="200" alt="An icon pack app opened, with its icons and the formats to convert it to">
+
+| In | Out |
+| --- | --- |
+| A `.mtz` theme (its icons part) | A `.mtz` with only icons: **Save**, **Share**, **Apply** or **Edit** in the editor |
+| An installed ADW / Nova icon pack, or its `.apk` file (not installed) | A launcher icon pack source: `appfilter.xml`, `drawable.xml` and `res/drawable-nodpi/` pictures |
+| A launcher icon pack source zip (`appfilter.xml` and pictures) | A zip of PNGs named by package (`com.android.chrome.png`) |
+| A zip of pictures named by package, component or app name | The `icons` zip that goes inside a theme |
+| A theme's `icons` zip | |
+
+A theme names an icon by package; a launcher pack names it by activity
+(`ComponentInfo{package/activity}`). Converting a theme to a launcher pack takes each app's
+launcher activity from the apps on the phone; icons for apps that aren't installed keep their
+picture and stay out of `appfilter.xml`. Each pack's look for apps without an icon (plate, mask and
+overlay) carries over as `icon_background`/`icon_mask`/`icon_border` in a theme and
+`iconback`/`iconmask`/`iconupon` in a launcher pack.
+
+The launcher pack comes out as source files laid out like an icon pack project's `app/src/main`,
+not as an app: drop them into an icon pack template (such as Blueprint or CandyBar) to build one.
+
 ## How it works
 
 Outside China the Themes app only installs store themes. Theme tools get in through
@@ -147,7 +171,7 @@ app/src/main/java/dev/mtzapplier/
   ThemeKeeper.kt      Keep theme: the service that aborts CHECK_TIME_UP, and its restarter
   ReapplyActivity.kt  the notification's Reapply action
   KeepAlive.kt        battery optimization and HyperOS Autostart settings
-  MainActivity.kt     the Apply and Editor tabs; opens themes from the picker, "Open with" and "Share"
+  MainActivity.kt     the Apply, Editor and Convert tabs; opens themes from the picker, "Open with" and "Share"
   editor/             the theme editor's model, with no UI
     ThemeProject.kt     an unpacked theme, and its undo/redo journal
     ThemeArchive.kt     unpacks and packs .mtz files, nested zips included
@@ -159,9 +183,14 @@ app/src/main/java/dev/mtzapplier/
     Previews.kt         the home, lock screen and icon previews
     ProjectLibrary.kt   the saved themes, templates, import and export
     EditorViewModel.kt  the editor's state, screens and steps
+  convert/            the Convert tab: icon packs from one format to another
+    IconPackFormats.kt  reads and writes .mtz icons, launcher pack sources and picture zips
+    IconPackSources.kt  installed icon packs and .apk files, read through Android
+    ConvertViewModel.kt the tab's state, conversions and where they go
   ui/                 Compose screens in Material 3 Expressive
     PillNavBar.kt       the floating pill-shaped tab bar
     editor/             the editor's screens
+    convert/            the Convert tab's screen
 ```
 
 ## Known limits
@@ -173,5 +202,6 @@ app/src/main/java/dev/mtzapplier/
   but which ones a given MIUI or HyperOS version reads hasn't been checked on a Xiaomi phone yet.
   The MAML preview draws the common elements (images, text, clocks, shapes), not every MAML
   feature.
+- Convert can't build an installable icon pack app; it writes the pack's source for a template.
 
 The app and notification icon is Material Symbols "palette" (Apache 2.0).
