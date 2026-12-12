@@ -1,0 +1,23 @@
+# Run by hand (Actions → Release → Run workflow): publishes a signed APK as the latest release.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 1.2.0 (tagged v1.2.0)
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+
+jobs:
+  release:
+    uses: ./.github/workflows/publish.yml
+    with:
+      version: ${{ inputs.version }}
+      prerelease: false
+    secrets: inherit

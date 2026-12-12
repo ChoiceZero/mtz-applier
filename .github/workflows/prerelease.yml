@@ -1,0 +1,24 @@
+# Run by hand (Actions → Prerelease → Run workflow): publishes a signed APK as a prerelease,
+# versioned <version>-pre.<run number>, such as 1.2.0-pre.4.
+name: Prerelease
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version this leads up to, such as 1.2.0 (published as 1.2.0-pre.<run number>)
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+
+jobs:
+  prerelease:
+    uses: ./.github/workflows/publish.yml
+    with:
+      version: ${{ inputs.version }}-pre.${{ github.run_number }}
+      prerelease: true
+    secrets: inherit
