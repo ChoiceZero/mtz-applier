@@ -34,7 +34,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,6 +58,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.mtzapplier.ui.ExpressiveTextField
 import dev.mtzapplier.editor.Catalog
 import dev.mtzapplier.editor.EditorRoute
 import dev.mtzapplier.editor.ImageInfo
@@ -193,7 +193,7 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (S
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(name, { name = it.trim() }, singleLine = true, isError = !valid, label = { Text("Name") }) },
+        text = { ExpressiveTextField(name, { name = it.trim() }, singleLine = true, isError = !valid, label = { Text("Name") }) },
         confirmButton = { TextButton(enabled = valid, onClick = { onDone(name) }) { Text("Done") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
@@ -237,7 +237,7 @@ fun TextFileScreen(path: String) {
             }
         }
         item {
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = text,
                 onValueChange = { text = it },
                 textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
@@ -258,7 +258,7 @@ fun KeysScreen() {
     var editing by remember { mutableStateOf<KeyEdit?>(null) }
     EditorScreen("Theme keys", "Values in theme_values.xml, per app") {
         item {
-            OutlinedTextField(query, { query = it }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, placeholder = { Text("Search keys") }, singleLine = true, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth())
+            ExpressiveTextField(query, { query = it }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, placeholder = { Text("Search keys") }, singleLine = true, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth())
         }
         item {
             FilledTonalButton(onClick = { editing = KeyEdit(Catalog.SYSTEMUI, false, "color", "", "") }, shapes = ButtonDefaults.shapes()) { Text("Add a key") }
@@ -301,13 +301,13 @@ fun KeyDialog(k: KeyEdit, onDismiss: () -> Unit, onDone: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!k.existing) {
-                    OutlinedTextField(component, { component = it.trim() }, label = { Text("App (component)") }, singleLine = true)
+                    ExpressiveTextField(component, { component = it.trim() }, label = { Text("App (component)") }, singleLine = true)
                     ChoiceRow(listOf("color", "dimen", "bool", "integer", "string", "drawable"), type, { it }) { type = it }
-                    OutlinedTextField(name, { name = it.trim() }, label = { Text("Name") }, singleLine = true)
+                    ExpressiveTextField(name, { name = it.trim() }, label = { Text("Name") }, singleLine = true)
                     SwitchLine("Dark mode", dark) { dark = it }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value, { value = it }, label = { Text("Value") }, singleLine = true, modifier = Modifier.weight(1f))
+                    ExpressiveTextField(value, { value = it }, label = { Text("Value") }, singleLine = true, modifier = Modifier.weight(1f))
                     if (type == "color") IconButton(onClick = { picking = true }) { Swatch(Maml.color(value), size = 32.dp) }
                 }
             }
@@ -340,7 +340,7 @@ fun CatalogueScreen() {
     val inTheme by rememberRead { p -> Catalog.entries.filter { e -> if (e.kind == "file") p.exists(e.name.replace("<package>", "_")) else ThemeValues.parse(p.readText(ThemeValues.path(e.component)))[e.kind, e.name] != null }.map { it.name }.toSet() }
     EditorScreen("Resource catalogue", "${Catalog.entries.size} names the editors know") {
         item {
-            OutlinedTextField(query, { query = it }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, placeholder = { Text("Search names") }, singleLine = true, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth())
+            ExpressiveTextField(query, { query = it }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, placeholder = { Text("Search names") }, singleLine = true, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth())
         }
         val groups = Catalog.entries.filter { query.isBlank() || it.name.contains(query, true) || it.label.contains(query, true) }.groupBy { it.component }
         for ((component, list) in groups) {

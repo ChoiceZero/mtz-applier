@@ -23,7 +23,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +40,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.mtzapplier.ui.ExpressiveTextField
+import dev.mtzapplier.editor.ThemeParts
 import dev.mtzapplier.editor.AodSpec
 import dev.mtzapplier.editor.Catalog
 import dev.mtzapplier.editor.ClockStyle
@@ -91,7 +92,7 @@ fun LockScreenEditor() {
         delay(80)
         value = withContext(Dispatchers.IO) { renderMaml(project, spec.toManifest(dark), "lockscreen/advance", 540, 1200).first }
     }
-    EditorScreen("Lock screen", "Build a lock screen; save to put it in the theme") {
+    EditorScreen("Lock screen", "Build a lock screen; save to put it in the theme", part = ThemeParts.lockScreen) {
         item {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 BitmapImage(preview, Modifier.width(200.dp).aspectRatio(9f / 20f).clip(RoundedCornerShape(28.dp)))
@@ -112,9 +113,9 @@ fun LockScreenEditor() {
             EditorCard {
                 Text("Date and message", style = MaterialTheme.typography.titleMedium)
                 SwitchLine("Show the date", spec.showDate) { spec = spec.copy(showDate = it) }
-                OutlinedTextField(spec.dateFormat, { spec = spec.copy(dateFormat = it) }, label = { Text("Date format") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                ExpressiveTextField(spec.dateFormat, { spec = spec.copy(dateFormat = it) }, label = { Text("Date format") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 ColorLine("Date color", spec.dateColor) { picking = "date" }
-                OutlinedTextField(spec.message, { spec = spec.copy(message = it) }, label = { Text("Message (owner info)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                ExpressiveTextField(spec.message, { spec = spec.copy(message = it) }, label = { Text("Message (owner info)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
         item {
@@ -207,7 +208,7 @@ fun AodEditor() {
     val preview by produceState<Bitmap?>(null, spec, revision) {
         value = withContext(Dispatchers.IO) { renderMaml(project, spec.toManifest(), ThemePath.parent(AodSpec.MANIFEST), 540, 1200).first }
     }
-    EditorScreen("Always-on display", "A clock and date on black, with an optional picture") {
+    EditorScreen("Always-on display", "A clock and date on black, with an optional picture", part = ThemeParts.aod) {
         item {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 BitmapImage(preview, Modifier.width(200.dp).aspectRatio(9f / 20f).clip(RoundedCornerShape(28.dp)))
@@ -251,7 +252,7 @@ fun ClockWidgetEditor() {
             renderMaml(null, spec.toManifest().replace("screenWidth=\"1080\"", "screenWidth=\"$w\""), "", w / 2, 240).first
         }
     }
-    EditorScreen("Clock widgets", "Clocks for the home screen") {
+    EditorScreen("Clock widgets", "Clocks for the home screen", part = ThemeParts.clockWidgets) {
         item {
             EditorCard {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -321,7 +322,7 @@ fun MamlEditor(path: String) {
             }
         }
         item {
-            OutlinedTextField(
+            ExpressiveTextField(
                 value = text,
                 onValueChange = { text = it },
                 textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),

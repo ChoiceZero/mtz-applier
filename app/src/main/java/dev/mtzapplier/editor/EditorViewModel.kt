@@ -250,6 +250,30 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         msg?.let { say(it, undoable = true) }
     }
 
+    /** Replaces the open theme's [part] with the one in the `.mtz` at [uri]. */
+    fun take(part: ThemePart, uri: Uri) = task("Opening…") {
+        val name = library.displayName(uri)?.substringBeforeLast('.') ?: "That theme"
+        val dir = withContext(io) { library.unpackTemp(uri) }
+        take(part, dir, name)
+    }
+
+    /** Replaces the open theme's [part] with the one in the library theme [id]. */
+    fun take(part: ThemePart, id: String) = task("Copying…") {
+        val src = withContext(io) { library.project(id) } ?: return@task
+        take(part, src.root, src.title)
+    }
+
+    private suspend fun take(part: ThemePart, otherRoot: File, name: String) {
+        val p = _project.value ?: return
+        val found = withContext(io) {
+            ThemeParts.has(otherRoot, part).also { if (it) p.edit("Use ${part.label} from $name") { e -> ThemeParts.take(e, otherRoot, part) } }
+        }
+        if (!found) return say("$name has nothing for ${part.label}.")
+        _revision.value++
+        refreshProjects()
+        say("Now using ${part.label} from $name.", undoable = true)
+    }
+
     fun undo() {
         val p = _project.value ?: return
         viewModelScope.launch {

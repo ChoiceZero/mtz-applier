@@ -24,7 +24,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +40,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.mtzapplier.ui.ExpressiveTextField
+import dev.mtzapplier.editor.ThemeParts
 import dev.mtzapplier.editor.AppEntry
 import dev.mtzapplier.editor.Catalog
 import dev.mtzapplier.editor.EditorRoute
@@ -80,7 +81,7 @@ fun IconsScreen() {
     var dynFg by remember { mutableStateOf(0xFFD32F2F.toInt()) }
     var picking by remember { mutableStateOf<String?>(null) }
 
-    EditorScreen("Icons", "${themed?.size ?: 0} app icons in the theme") {
+    EditorScreen("Icons", "${themed?.size ?: 0} app icons in the theme", part = ThemeParts.icons) {
         item {
             EditorCard {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -216,7 +217,7 @@ fun IconAppsScreen() {
     var shape by remember { mutableStateOf(IconShape.Squircle) }
     EditorScreen("Pick per app", "${apps.size} apps on this phone") {
         item {
-            OutlinedTextField(
+            ExpressiveTextField(
                 query, { query = it }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, placeholder = { Text("Search apps") },
                 singleLine = true, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth(),
             )

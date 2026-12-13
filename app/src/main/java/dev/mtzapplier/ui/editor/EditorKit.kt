@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.CallMerge
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -42,7 +43,6 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -51,7 +51,12 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -77,9 +82,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.mtzapplier.ui.ExpressiveTextField
 import dev.mtzapplier.editor.EditorViewModel
 import dev.mtzapplier.editor.Images
 import dev.mtzapplier.editor.Maml
+import dev.mtzapplier.editor.ThemePart
 import dev.mtzapplier.editor.ThemeProject
 import dev.mtzapplier.ui.LocalNavBarSpace
 import kotlinx.coroutines.Dispatchers
@@ -152,9 +159,12 @@ fun EditorScreen(
     onBack: (() -> Unit)? = LocalEditor.current.let { vm -> { vm.back() } },
     actions: @Composable RowScope.() -> Unit = {},
     floating: @Composable () -> Unit = {},
+    /** The part of the theme this screen changes; adds an action to take it from another theme. */
+    part: ThemePart? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val vm = LocalEditor.current
+    var taking by remember { mutableStateOf(false) }
     val revision by vm.revision.collectAsStateWithLifecycle()
     val history by produceState(null as Pair<String?, String?>?, revision) {
         value = vm.read { it.undoLabel to it.redoLabel }
@@ -182,6 +192,17 @@ fun EditorScreen(
                             Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo")
                         }
                     }
+                    if (part != null) {
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+                            tooltip = { PlainTooltip { Text("Use from another theme") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = { taking = true }, shapes = IconButtonDefaults.shapes()) {
+                                Icon(Icons.AutoMirrored.Rounded.CallMerge, contentDescription = "Use from another theme")
+                            }
+                        }
+                    }
                     actions()
                 },
                 scrollBehavior = scroll,
@@ -200,6 +221,7 @@ fun EditorScreen(
             content = content,
         )
     }
+    if (taking && part != null) TakePartSheet(part) { taking = false }
 }
 
 /** A titled group of segmented rows, the way Settings lists them. */
@@ -324,7 +346,7 @@ fun ColorPickerDialog(
                 LabeledSlider("Saturation", sat, 0f..1f) { sat = it; hex = Maml.hex(color()) }
                 LabeledSlider("Brightness", value, 0f..1f) { value = it; hex = Maml.hex(color()) }
                 LabeledSlider("Opacity", alpha, 0f..1f) { alpha = it; hex = Maml.hex(color()) }
-                OutlinedTextField(
+                ExpressiveTextField(
                     value = hex,
                     onValueChange = { t -> hex = t; Maml.color(t)?.let { c -> val h = hsv(c); hue = h[0]; sat = h[1]; value = h[2]; alpha = (c ushr 24) / 255f } },
                     label = { Text("Hex (#AARRGGBB)") },
@@ -377,7 +399,7 @@ fun CommitTextField(
 ) {
     var text by remember(value) { mutableStateOf(value.orEmpty()) }
     var focused by remember { mutableStateOf(false) }
-    OutlinedTextField(
+    ExpressiveTextField(
         value = text,
         onValueChange = { text = it },
         label = { Text(label) },

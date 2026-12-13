@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.mtzapplier.editor.ThemeParts
 import dev.mtzapplier.editor.Catalog
 import dev.mtzapplier.editor.CheckIssue
 import dev.mtzapplier.editor.EditorRoute
@@ -139,7 +140,7 @@ fun PreviewsScreen() {
         }
     }
     val saved by rememberRead { p -> p.files("preview") }
-    EditorScreen("Preview images", "What the Themes app shows before applying") {
+    EditorScreen("Preview images", "What the Themes app shows before applying", part = ThemeParts.previews) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 val list = renders

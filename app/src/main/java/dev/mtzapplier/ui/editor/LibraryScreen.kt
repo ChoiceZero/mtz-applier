@@ -45,7 +45,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,6 +71,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.mtzapplier.ui.ExpressiveTextField
 import dev.mtzapplier.editor.Catalog
 import dev.mtzapplier.editor.EditorRoute
 import dev.mtzapplier.editor.ProjectSummary
@@ -165,7 +165,7 @@ fun LibraryScreen() {
         ) {
             if (projects.isNotEmpty()) {
                 item {
-                    OutlinedTextField(
+                    ExpressiveTextField(
                         value = query,
                         onValueChange = { query = it },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
@@ -294,8 +294,8 @@ private fun NewThemeDialog(template: Template, onDismiss: () -> Unit, onCreate: 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(template.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(author, { author = it }, label = { Text("Designer") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                ExpressiveTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                ExpressiveTextField(author, { author = it }, label = { Text("Designer") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = { TextButton(onClick = { onCreate(title, author) }) { Text("Create") } },

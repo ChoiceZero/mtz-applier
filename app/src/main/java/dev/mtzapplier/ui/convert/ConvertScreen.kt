@@ -45,7 +45,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -69,6 +68,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.mtzapplier.ui.ExpressiveTextField
 import dev.mtzapplier.convert.ConvertAction
 import dev.mtzapplier.convert.ConvertSource
 import dev.mtzapplier.convert.ConvertViewModel
@@ -293,7 +293,7 @@ private fun TargetPicker(vm: ConvertViewModel, src: ConvertSource, onSave: (Stri
                 )
             }
         }
-        OutlinedTextField(
+        ExpressiveTextField(
             value = title,
             onValueChange = { title = it },
             label = { Text(if (format == PackFormat.Mtz) "Theme name" else "File name") },

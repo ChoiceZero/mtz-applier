@@ -23,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +38,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.mtzapplier.ui.ExpressiveTextField
+import dev.mtzapplier.editor.ThemeParts
 import dev.mtzapplier.editor.Catalog
 import dev.mtzapplier.editor.FONT_WEIGHTS
 import dev.mtzapplier.editor.ImageInfo
@@ -62,7 +63,7 @@ fun DetailsScreen() {
     val vm = LocalEditor.current
     val d by rememberRead { ThemeDescription.parse(it.readText(ThemeDescription.FILE)) }
     var adding by remember { mutableStateOf(false) }
-    EditorScreen("Details", "What the Themes app shows about the theme") {
+    EditorScreen("Details", "What the Themes app shows about the theme", part = ThemeParts.details) {
         val desc = d ?: return@EditorScreen
         item {
             EditorCard {
@@ -117,8 +118,8 @@ fun DetailsScreen() {
             title = { Text("Add a language") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(locale, { locale = it.trim() }, label = { Text("Locale, such as es_ES or zh_CN") }, singleLine = true)
-                    OutlinedTextField(title, { title = it }, label = { Text("Title in that language") }, singleLine = true)
+                    ExpressiveTextField(locale, { locale = it.trim() }, label = { Text("Locale, such as es_ES or zh_CN") }, singleLine = true)
+                    ExpressiveTextField(title, { title = it }, label = { Text("Title in that language") }, singleLine = true)
                 }
             },
             confirmButton = {
@@ -147,7 +148,7 @@ fun ColorsScreen() {
     val wallpaperColors by rememberRead {
         Images.decode(it.file(Catalog.WALLPAPER), 256)?.let { b -> PaletteExtractor.extract(Images.pixels(b)) }.orEmpty()
     }
-    EditorScreen("Colors", "The theme's palette and the system colors it sets") {
+    EditorScreen("Colors", "The theme's palette and the system colors it sets", part = ThemeParts.colors) {
         item { DarkModeSwitch(dark) { dark = it } }
         item {
             Group("Palette", "Each color is used in several places: Control Center, volume, notifications, folders, labels, apps.") {
@@ -224,7 +225,7 @@ fun PresetsScreen() {
         ThemeTools.applyPalette(e, preset.light, false)
         ThemeTools.applyPalette(e, preset.dark, true)
     }
-    EditorScreen("Presets", "Apply a whole palette, for light and dark mode, in one tap") {
+    EditorScreen("Presets", "Apply a whole palette, for light and dark mode, in one tap", part = ThemeParts.colors) {
         item {
             Group("Built in") {
                 Preset.BUILT_IN.forEachIndexed { i, preset -> PresetRow(i, Preset.BUILT_IN.size, preset) { apply(preset) } }
@@ -248,7 +249,7 @@ fun PresetsScreen() {
         AlertDialog(
             onDismissRequest = { saving = false },
             title = { Text("Save preset") },
-            text = { OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true) },
+            text = { ExpressiveTextField(name, { name = it }, label = { Text("Name") }, singleLine = true) },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
                     saving = false
@@ -304,7 +305,7 @@ fun FontsScreen() {
         require(ImageInfo.isFont(bytes)) { "that file isn't a TrueType or OpenType font" }
         return bytes
     }
-    EditorScreen("Fonts", "The system font, in one file or several weights") {
+    EditorScreen("Fonts", "The system font, in one file or several weights", part = ThemeParts.fonts) {
         val (target, files, _) = state ?: return@EditorScreen
         item {
             EditorCard {

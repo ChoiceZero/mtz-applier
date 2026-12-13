@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.mtzapplier.editor.ThemeParts
 import dev.mtzapplier.editor.Field
 import dev.mtzapplier.editor.Images
 import dev.mtzapplier.editor.Maml
@@ -98,7 +99,7 @@ fun SectionScreen(section: Section) {
         }
         SectionState(values, files, hidden)
     }
-    EditorScreen(section.title, section.subtitle) {
+    EditorScreen(section.title, section.subtitle, part = ThemeParts.of(section)) {
         if (section.darkMode) item { DarkModeSwitch(dark) { dark = it } }
         val s = state ?: return@EditorScreen
         for (group in section.groups) {
