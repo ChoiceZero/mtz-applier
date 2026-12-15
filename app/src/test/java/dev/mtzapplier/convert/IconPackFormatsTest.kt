@@ -237,4 +237,43 @@ class IconPackFormatsTest {
             IconPackFormats.write(set, PackFormat.Mtz, File(tempDir(), "none.mtz"), { null })
         }
     }
+
+    private fun narrowable(): IconSet {
+        val dir = tempDir()
+        fun pic(n: String) = File(dir, "$n.png").apply { writeBytes(byteArrayOf(1)) }
+        return IconSet(
+            title = "Pack",
+            drawables = mapOf("chrome" to pic("chrome"), "notes" to pic("notes"), "back" to pic("back"), "mask" to pic("mask")),
+            icons = listOf(IconTarget("com.android.chrome") to "chrome", IconTarget("org.example.notes") to "notes"),
+            back = "back",
+            mask = "mask",
+        )
+    }
+
+    @Test
+    fun narrowingWithDefaultOptionsKeepsEverything() {
+        val set = narrowable()
+        assertEquals(set, set.narrowed(ConvertOptions(), emptySet()))
+    }
+
+    @Test
+    fun narrowingToInstalledAppsDropsOthersAndTheirPictures() {
+        val out = narrowable().narrowed(ConvertOptions(onlyInstalled = true), setOf("com.android.chrome"))
+        assertEquals(listOf(IconTarget("com.android.chrome") to "chrome"), out.icons)
+        assertEquals(setOf("chrome", "back", "mask"), out.drawables.keys)
+    }
+
+    @Test
+    fun narrowingCanDropTheLookForOtherApps() {
+        val out = narrowable().narrowed(ConvertOptions(keepFallback = false), emptySet())
+        assertFalse(out.hasFallback)
+        assertEquals(setOf("chrome", "notes"), out.drawables.keys)
+    }
+
+    @Test
+    fun narrowingToInstalledAppsWhenNoneAreInstalledFails() {
+        assertThrows(NotAnIconPackException::class.java) {
+            narrowable().narrowed(ConvertOptions(onlyInstalled = true), setOf("com.other"))
+        }
+    }
 }

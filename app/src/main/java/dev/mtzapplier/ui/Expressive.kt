@@ -1,12 +1,35 @@
 package dev.mtzapplier.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalTextStyle
@@ -21,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,9 +69,11 @@ fun ShapedBadge(
 }
 
 /**
- * A filled text field in the expressive style: a soft rounded container with no underline, that
- * outlines itself in the primary color (or the error color) while it has focus.
+ * A filled text field in the expressive style: a soft rounded container with no underline. With
+ * focus it springs into rounder corners, takes a wash of the primary color and outlines itself
+ * (in the error color when [isError]); a single-line field also offers to clear itself.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveTextField(
     value: String,
@@ -59,46 +83,99 @@ fun ExpressiveTextField(
     placeholder: (@Composable () -> Unit)? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
     isError: Boolean = false,
     singleLine: Boolean = false,
     textStyle: TextStyle = LocalTextStyle.current,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    shape: Shape = MaterialTheme.shapes.large,
+    shape: CornerBasedShape = MaterialTheme.shapes.large,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val scheme = MaterialTheme.colorScheme
-    val outline by animateColorAsState(
+    val motion = MaterialTheme.motionScheme
+    val density = LocalDensity.current
+    val size = remember { mutableStateOf(Size.Zero) }
+    // The corners round out with focus, on the expressive spring.
+    val rest = with(density) { shape.topStart.toPx(size.value, density).toDp() }
+    val corner by animateDpAsState(if (focused) rest + 8.dp else rest, motion.fastSpatialSpec(), label = "corner")
+    val stroke by animateDpAsState(if (focused || isError) 2.dp else 0.dp, motion.fastSpatialSpec(), label = "stroke")
+    val outline by animateColorAsState(if (isError) scheme.error else scheme.primary, motion.fastEffectsSpec(), label = "outline")
+    val container by animateColorAsState(
         when {
-            isError -> scheme.error
-            focused -> scheme.primary
-            else -> Color.Transparent
+            isError -> lerp(scheme.surfaceContainerHighest, scheme.errorContainer, 0.5f)
+            focused -> lerp(scheme.surfaceContainerHighest, scheme.primaryContainer, 0.45f)
+            else -> scheme.surfaceContainerHighest
         },
-        label = "outline",
+        motion.defaultEffectsSpec(),
+        label = "container",
     )
+    val animated = RoundedCornerShape(corner)
+    val clear: (@Composable () -> Unit)? = trailingIcon ?: if (singleLine) {
+        {
+            AnimatedVisibility(
+                visible = focused && value.isNotEmpty(),
+                enter = scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
+                exit = scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+            ) {
+                IconButton(onClick = { onValueChange("") }, shapes = IconButtonDefaults.shapes()) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                }
+            }
+        }
+    } else {
+        null
+    }
+    // The supporting text sits below the outline, not inside it.
+    val fieldModifier = if (supportingText == null) modifier else Modifier.fillMaxWidth()
+    val field = @Composable {
     TextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.border(2.dp, outline, shape),
+        modifier = fieldModifier
+            .onSizeChanged { size.value = Size(it.width.toFloat(), it.height.toFloat()) }
+            .then(if (stroke > 0.dp) Modifier.border(stroke, outline, animated) else Modifier),
         label = label,
         placeholder = placeholder,
         leadingIcon = leadingIcon,
-        trailingIcon = trailingIcon,
+        trailingIcon = clear,
         isError = isError,
         singleLine = singleLine,
         textStyle = textStyle,
         keyboardOptions = keyboardOptions,
-        shape = shape,
+        shape = animated,
         interactionSource = interaction,
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = scheme.surfaceContainerHighest,
-            unfocusedContainerColor = scheme.surfaceContainerHighest,
+            focusedContainerColor = container,
+            unfocusedContainerColor = container,
             disabledContainerColor = scheme.surfaceContainerHighest.copy(alpha = 0.38f),
-            errorContainerColor = scheme.errorContainer.copy(alpha = 0.4f),
+            errorContainerColor = container,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
             disabledIndicatorColor = Color.Transparent,
             errorIndicatorColor = Color.Transparent,
+            focusedLeadingIconColor = scheme.primary,
+            focusedTrailingIconColor = scheme.primary,
         ),
     )
+    }
+    if (supportingText == null) {
+        field()
+    } else {
+        Column(modifier) {
+            field()
+            val color by animateColorAsState(
+                when {
+                    isError -> scheme.error
+                    focused -> scheme.primary
+                    else -> scheme.onSurfaceVariant
+                },
+                motion.fastEffectsSpec(),
+                label = "supporting",
+            )
+            CompositionLocalProvider(LocalContentColor provides color, LocalTextStyle provides MaterialTheme.typography.bodySmall) {
+                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)) { supportingText() }
+            }
+        }
+    }
 }
