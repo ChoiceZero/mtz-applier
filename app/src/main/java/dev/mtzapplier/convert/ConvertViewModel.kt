@@ -166,17 +166,22 @@ class ConvertViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /** Writes the opened pack as [format] and sends it where [action] says ([saveTo] for Save). */
-    fun convert(format: PackFormat, title: String, action: ConvertAction, saveTo: Uri? = null) {
+    fun convert(format: PackFormat, title: String, options: ConvertOptions, action: ConvertAction, saveTo: Uri? = null) {
         val src = _source.value ?: return
         task("Converting…") {
-            val set = src.set.copy(title = title.ifBlank { src.set.title })
             val (file, result) = withContext(io) {
+                val set = src.set.copy(title = title.ifBlank { src.set.title }).narrowed(options, apps().mapTo(HashSet()) { it.pkg })
                 outDir.deleteRecursively()
                 outDir.mkdirs()
                 val out = File(outDir, outputName(format, set.title))
-                val preview = if (format == PackFormat.Mtz) IconPackSources.preview(set)?.let { Images.jpg(it) } else null
+                val preview = if (format == PackFormat.Mtz) IconPackSources.preview(set, options.shape)?.let { Images.jpg(it) } else null
                 val result = IconPackFormats.write(
-                    set, format, out, IconPackSources.encoder(IconPackSources.sizeFor(format)),
+                    set, format, out,
+                    IconPackSources.encoder(
+                        size = options.size ?: IconPackSources.sizeFor(format),
+                        shape = options.shape,
+                        unshaped = listOfNotNull(set.back, set.mask, set.upon).mapNotNullTo(HashSet()) { set.drawables[it] },
+                    ),
                     apps = apps(), preview = preview, progress = progress("Converting…"),
                 )
                 if (action == ConvertAction.Save && saveTo != null) {

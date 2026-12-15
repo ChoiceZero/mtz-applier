@@ -45,6 +45,44 @@ data class IconSet(
     val hasFallback get() = back != null || mask != null || upon != null
 }
 
+/** The shape every app icon is cut to when converting; the plate, mask and overlay keep theirs. */
+enum class IconShape(val label: String) {
+    Keep("As they are"),
+    Circle("Circle"),
+    Squircle("Squircle"),
+    Rounded("Rounded square"),
+}
+
+/** Choices for one conversion, beside the format. */
+data class ConvertOptions(
+    /** Side of each picture in pixels; null for the format's usual size. */
+    val size: Int? = null,
+    val shape: IconShape = IconShape.Keep,
+    /** Leave out icons for apps that aren't on this phone. */
+    val onlyInstalled: Boolean = false,
+    /** Keep the plate, mask and overlay given to apps the pack has no icon for. */
+    val keepFallback: Boolean = true,
+) {
+    companion object {
+        /** The sizes offered besides the format's usual one. */
+        val SIZES = listOf(144, 192, 256, 432)
+    }
+}
+
+/**
+ * This set narrowed by [options]: icons for apps not in [installed] dropped when asked, the
+ * look for other apps dropped when asked, and only the pictures still used kept.
+ */
+fun IconSet.narrowed(options: ConvertOptions, installed: Set<String>): IconSet {
+    val kept = if (options.onlyInstalled) icons.filter { it.first.pkg in installed } else icons
+    if (kept.isEmpty() && icons.isNotEmpty()) throw NotAnIconPackException("None of this pack's apps are on this phone.")
+    val back = back.takeIf { options.keepFallback }
+    val mask = mask.takeIf { options.keepFallback }
+    val upon = upon.takeIf { options.keepFallback }
+    val used = kept.mapTo(HashSet()) { it.second }.apply { listOfNotNull(back, mask, upon).forEach { add(it) } }
+    return copy(drawables = drawables.filterKeys { it in used }, icons = kept, back = back, mask = mask, upon = upon)
+}
+
 /** The formats an icon pack can come in or go out as. */
 enum class PackFormat(val label: String, val description: String, val extension: String) {
     Mtz("HyperOS / MIUI theme", "A .mtz with only icons, for the Themes app or Apply", "mtz"),

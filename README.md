@@ -81,6 +81,11 @@ picture and stay out of `appfilter.xml`. Each pack's look for apps without an ic
 overlay) carries over as `icon_background`/`icon_mask`/`icon_border` in a theme and
 `iconback`/`iconmask`/`iconupon` in a launcher pack.
 
+Before converting you can pick the **icon size** (the format's usual size, or 144, 192, 256 or
+432 pixels), cut every app icon to one **shape** (circle, squircle or rounded square; the plate,
+mask and overlay keep theirs), keep **only apps on this phone**, and drop the **look for other
+apps**.
+
 The launcher pack comes out as source files laid out like an icon pack project's `app/src/main`,
 not as an app: drop them into an icon pack template (such as Blueprint or CandyBar) to build one.
 

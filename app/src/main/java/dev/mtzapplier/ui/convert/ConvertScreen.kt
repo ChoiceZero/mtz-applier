@@ -24,6 +24,19 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import dev.mtzapplier.convert.ConvertOptions
+import dev.mtzapplier.convert.IconPackSources
+import dev.mtzapplier.convert.IconShape
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Image
@@ -279,6 +292,11 @@ private fun TargetPicker(vm: ConvertViewModel, src: ConvertSource, onSave: (Stri
     val outputs = OUTPUTS.filter { it != src.format }
     var format by rememberSaveable(src.id) { mutableStateOf(outputs.first()) }
     var title by rememberSaveable(src.id) { mutableStateOf(src.set.title) }
+    var size by rememberSaveable(src.id) { mutableStateOf<Int?>(null) }
+    var shape by rememberSaveable(src.id) { mutableStateOf(IconShape.Keep) }
+    var onlyInstalled by rememberSaveable(src.id) { mutableStateOf(false) }
+    var keepFallback by rememberSaveable(src.id) { mutableStateOf(true) }
+    val options = ConvertOptions(size, shape, onlyInstalled, keepFallback)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Group("Convert to") {
             outputs.forEachIndexed { i, f ->
@@ -293,10 +311,40 @@ private fun TargetPicker(vm: ConvertViewModel, src: ConvertSource, onSave: (Stri
                 )
             }
         }
+        Group("Options") {
+            OptionCard(0, 3, "Icon size", "Pixels on each side") {
+                val usual = IconPackSources.sizeFor(format)
+                val sizes = listOf<Int?>(null) + ConvertOptions.SIZES.filter { it != usual }
+                ConnectedChoice(sizes, size, label = { it?.toString() ?: "$usual" }, describe = { if (it == null) "$usual, usual" else "$it pixels" }) { size = it }
+            }
+            OptionCard(1, 3, "Icon shape", "Cut every app icon to one shape") {
+                ConnectedChoice(IconShape.entries, shape, label = { it.short() }, describe = { it.label }) { shape = it }
+            }
+            SettingRow(
+                index = 2,
+                count = if (src.set.hasFallback) 4 else 3,
+                title = "Only apps on this phone",
+                supporting = "Leave out icons for apps that aren't installed",
+                trailing = { Switch(checked = onlyInstalled, onCheckedChange = null) },
+                onClick = { onlyInstalled = !onlyInstalled },
+            )
+            if (src.set.hasFallback) {
+                SettingRow(
+                    index = 3,
+                    count = 4,
+                    title = "Keep the look for other apps",
+                    supporting = "The plate, mask and overlay for apps without an icon",
+                    trailing = { Switch(checked = keepFallback, onCheckedChange = null) },
+                    onClick = { keepFallback = !keepFallback },
+                )
+            }
+        }
         ExpressiveTextField(
             value = title,
             onValueChange = { title = it },
             label = { Text(if (format == PackFormat.Mtz) "Theme name" else "File name") },
+            leadingIcon = { Icon(if (format == PackFormat.Mtz) Icons.Rounded.Palette else Icons.Rounded.Description, contentDescription = null) },
+            supportingText = { Text(vm.outputName(format, title)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -311,7 +359,7 @@ private fun TargetPicker(vm: ConvertViewModel, src: ConvertSource, onSave: (Stri
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
-                onClick = { onSave(vm.outputName(format, title)) { uri -> vm.convert(format, title, ConvertAction.Save, uri) } },
+                onClick = { onSave(vm.outputName(format, title)) { uri -> vm.convert(format, title, options, ConvertAction.Save, uri) } },
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.weight(1f),
             ) {
@@ -319,7 +367,7 @@ private fun TargetPicker(vm: ConvertViewModel, src: ConvertSource, onSave: (Stri
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text("Save")
             }
-            FilledTonalButton(onClick = { vm.convert(format, title, ConvertAction.Share) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) {
+            FilledTonalButton(onClick = { vm.convert(format, title, options, ConvertAction.Share) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) {
                 Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text("Share")
@@ -327,16 +375,65 @@ private fun TargetPicker(vm: ConvertViewModel, src: ConvertSource, onSave: (Stri
         }
         AnimatedVisibility(format == PackFormat.Mtz) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { vm.convert(format, title, ConvertAction.Apply) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { vm.convert(format, title, options, ConvertAction.Apply) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text("Apply")
                 }
-                OutlinedButton(onClick = { vm.convert(format, title, ConvertAction.Edit) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { vm.convert(format, title, options, ConvertAction.Edit) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text("Edit")
                 }
+            }
+        }
+    }
+}
+
+private fun IconShape.short() = when (this) {
+    IconShape.Keep -> "Keep"
+    IconShape.Circle -> "Circle"
+    IconShape.Squircle -> "Squircle"
+    IconShape.Rounded -> "Square"
+}
+
+/** A segmented row holding a title over a control. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OptionCard(index: Int, count: Int, title: String, note: String, content: @Composable () -> Unit) {
+    val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = shapes.shape, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            content()
+        }
+    }
+}
+
+/** Connected toggle buttons, one per option: the chosen one fills and rounds out. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun <T> ConnectedChoice(options: List<T>, selected: T, label: (T) -> String, describe: (T) -> String, onSelect: (T) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        options.forEachIndexed { i, o ->
+            ToggleButton(
+                checked = o == selected,
+                onCheckedChange = { onSelect(o) },
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                modifier = Modifier.weight(1f).semantics {
+                    role = Role.RadioButton
+                    contentDescription = describe(o)
+                },
+            ) {
+                Text(label(o), maxLines = 1, style = MaterialTheme.typography.labelLarge)
             }
         }
     }
