@@ -2,7 +2,10 @@ package dev.mtzapplier.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -23,6 +26,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,7 +82,8 @@ fun ShapedBadge(
 /**
  * A filled text field in the expressive style: a soft rounded container with no underline. With
  * focus it springs into rounder corners, takes a wash of the primary color and outlines itself
- * (in the error color when [isError]); a single-line field also offers to clear itself.
+ * (in the error color when [isError]); a single-line field also offers to clear itself. A press
+ * squeezes the corners in, the leading icon pops, the label turns bold, and an error shakes it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -92,13 +104,33 @@ fun ExpressiveTextField(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val pressed by interaction.collectIsPressedAsState()
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val density = LocalDensity.current
     val size = remember { mutableStateOf(Size.Zero) }
-    // The corners round out with focus, on the expressive spring.
+    // The corners squeeze in under a finger and round out with focus, on the expressive spring.
     val rest = with(density) { shape.topStart.toPx(size.value, density).toDp() }
-    val corner by animateDpAsState(if (focused) rest + 8.dp else rest, motion.fastSpatialSpec(), label = "corner")
+    val corner by animateDpAsState(
+        when {
+            pressed -> (rest - 8.dp).coerceAtLeast(4.dp)
+            focused -> rest + 8.dp
+            else -> rest
+        },
+        motion.fastSpatialSpec(),
+        label = "corner",
+    )
+    val iconScale by animateFloatAsState(if (focused) 1.15f else 1f, motion.fastSpatialSpec(), label = "icon")
+    // A field that turns invalid gives a short, bouncy shake.
+    val shake = remember { Animatable(0f) }
+    val error by rememberUpdatedState(isError)
+    LaunchedEffect(Unit) {
+        // drop(1): a field that opens already invalid stays still.
+        snapshotFlow { error }.drop(1).filter { it }.collect {
+            shake.snapTo(with(density) { 12.dp.toPx() })
+            shake.animateTo(0f, spring(dampingRatio = 0.2f, stiffness = 1500f))
+        }
+    }
     val stroke by animateDpAsState(if (focused || isError) 2.dp else 0.dp, motion.fastSpatialSpec(), label = "stroke")
     val outline by animateColorAsState(if (isError) scheme.error else scheme.primary, motion.fastEffectsSpec(), label = "outline")
     val container by animateColorAsState(
@@ -134,10 +166,16 @@ fun ExpressiveTextField(
         onValueChange = onValueChange,
         modifier = fieldModifier
             .onSizeChanged { size.value = Size(it.width.toFloat(), it.height.toFloat()) }
+            .graphicsLayer { translationX = shake.value }
             .then(if (stroke > 0.dp) Modifier.border(stroke, outline, animated) else Modifier),
-        label = label,
+        label = label?.let {
+            {
+                val style = LocalTextStyle.current
+                CompositionLocalProvider(LocalTextStyle provides style.copy(fontWeight = if (focused) FontWeight.SemiBold else style.fontWeight)) { it() }
+            }
+        },
         placeholder = placeholder,
-        leadingIcon = leadingIcon,
+        leadingIcon = leadingIcon?.let { { Box(Modifier.graphicsLayer { scaleX = iconScale; scaleY = iconScale }) { it() } } },
         trailingIcon = clear,
         isError = isError,
         singleLine = singleLine,
