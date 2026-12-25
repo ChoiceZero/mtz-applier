@@ -8,6 +8,23 @@ import kotlin.math.min
 
 /** Width and height read from a PNG or JPEG header, without decoding the picture. */
 object ImageInfo {
+    /** The size of the picture in [file], from its first bytes unless a JPEG has a long header. */
+    fun size(file: File): Pair<Int, Int>? {
+        val head = file.inputStream().use { input ->
+            val buf = ByteArray(16 * 1024)
+            var n = 0
+            while (n < buf.size) {
+                val r = input.read(buf, n, buf.size - n)
+                if (r < 0) break
+                n += r
+            }
+            buf.copyOf(n)
+        }
+        size(head)?.let { return it }
+        val isJpeg = head.size > 4 && head[0] == 0xFF.toByte() && head[1] == 0xD8.toByte()
+        return if (isJpeg && file.length() > head.size) size(file.readBytes()) else null
+    }
+
     fun size(bytes: ByteArray): Pair<Int, Int>? {
         if (bytes.size > 24 && bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte()) {
             fun i(o: Int) = ((bytes[o].toInt() and 0xFF) shl 24) or ((bytes[o + 1].toInt() and 0xFF) shl 16) or
@@ -274,6 +291,8 @@ data class CheckIssue(val level: Level, val title: String, val detail: String, v
 
 /** Checks a theme against the rules the Themes app and its store apply, before export. */
 object ThemeChecker {
+    private val RESOURCE_NAME = Regex("[a-z0-9_.]+")
+
     fun check(p: ThemeProject): List<CheckIssue> {
         val out = ArrayList<CheckIssue>()
         val e = CheckIssue.Level.Error
@@ -302,8 +321,9 @@ object ThemeChecker {
             out += CheckIssue(w, "No preview images", "The Themes app shows these. Use Make preview images.")
         }
 
+        val partsWithFiles = files.mapTo(HashSet()) { it.substringBefore('/') }
         for (part in parts) {
-            if (p.file(part).isDirectory && p.files(part).isEmpty()) out += CheckIssue(w, "Empty part", "$part has no files and will be left out.", part)
+            if (part !in partsWithFiles && p.file(part).isDirectory) out += CheckIssue(w, "Empty part", "$part has no files and will be left out.", part)
         }
 
         var total = 0L
@@ -314,14 +334,15 @@ object ThemeChecker {
             when {
                 path.endsWith(".xml") -> {
                     val text = f.readText()
-                    Xml.problem(text)?.let { out += CheckIssue(e, "Broken XML", "$path: $it", path) }
-                    if (name == "manifest.xml" && Xml.problem(text) == null) {
+                    val problem = Xml.problem(text)
+                    if (problem != null) out += CheckIssue(e, "Broken XML", "$path: $problem", path)
+                    if (name == "manifest.xml" && problem == null) {
                         val root = runCatching { Xml.parse(text).tagName }.getOrNull()
                         if (root != null && root !in Maml.ROOTS) out += CheckIssue(w, "Unknown MAML root", "$path starts with <$root>.", path)
                     }
                 }
                 ImageInfo.isPicture(path) -> {
-                    val size = ImageInfo.size(f.readBytes())
+                    val size = ImageInfo.size(f)
                     if (size == null && !path.endsWith(".webp")) out += CheckIssue(e, "Unreadable picture", path, path)
                     if (size != null && path.startsWith(Catalog.ICON_DIR + "/") && '/' !in path.removePrefix(Catalog.ICON_DIR + "/")) {
                         val (iw, ih) = size
@@ -331,7 +352,7 @@ object ThemeChecker {
                     if (size != null && path.startsWith("wallpaper/") && size.first < 720) {
                         out += CheckIssue(w, "Wallpaper is small", "$name is ${size.first}×${size.second}.", path)
                     }
-                    if (path.contains("/res/drawable") && !name.substringBeforeLast('.').removeSuffix(".9").matches(Regex("[a-z0-9_.]+"))) {
+                    if (path.contains("/res/drawable") && !name.substringBeforeLast('.').removeSuffix(".9").matches(RESOURCE_NAME)) {
                         out += CheckIssue(w, "Unusual resource name", "$name: Android resource names use lowercase letters, digits and _.", path)
                     }
                     if (name.endsWith(".9.png") && size != null) {

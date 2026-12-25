@@ -58,17 +58,16 @@ object IconPackSources {
         }
         val wanted = (icons.map { it.second } + listOfNotNull(filter.back, filter.mask, filter.upon)).distinct()
         val drawables = LinkedHashMap<String, File>()
-        wanted.forEachIndexed { i, name ->
-            val d = IconPacks.drawable(res, pkg, name)
-            if (d != null) {
-                val png = runCatching { Images.png(Images.fromDrawable(d, READ_SIZE)) }.getOrNull()
-                if (png != null) {
-                    val out = File(work, IconPackFormats.drawableName(name, drawables.values.map { it.nameWithoutExtension }) + ".png")
-                    out.writeBytes(png)
-                    drawables[name] = out
-                }
+        val taken = HashSet<String>()
+        val render = { name: String ->
+            IconPacks.drawable(res, pkg, name)?.let { d -> runCatching { Images.png(Images.fromDrawable(d, READ_SIZE)) }.getOrNull() }
+        }
+        IconPackFormats.inParallel(wanted, render, progress) { name, png ->
+            if (png != null) {
+                val out = File(work, IconPackFormats.drawableName(name, taken).also { taken += it } + ".png")
+                out.writeBytes(png)
+                drawables[name] = out
             }
-            progress((i + 1f) / wanted.size)
         }
         if (drawables.isEmpty()) throw NotAnIconPackException("None of $label's icons could be read.")
         return IconSet(
