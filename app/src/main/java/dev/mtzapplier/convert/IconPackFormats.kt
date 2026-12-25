@@ -8,6 +8,7 @@ import dev.mtzapplier.editor.Xml
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.stream.IntStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
@@ -237,9 +238,11 @@ object IconPackFormats {
             filter.icons.forEach { wanted += it.second }
             listOfNotNull(filter.back, filter.mask, filter.upon).forEach { wanted += it }
             val drawables = LinkedHashMap<String, File>()
+            val taken = HashSet<String>()
             for (name in wanted) {
                 val e = pictures[name] ?: continue
-                val out = File(work, drawableName(name, drawables.values.map { it.nameWithoutExtension }) + "." + e.name.substringAfterLast('.').lowercase())
+                val fileName = drawableName(name, taken).also { taken += it }
+                val out = File(work, fileName + "." + e.name.substringAfterLast('.').lowercase())
                 z.getInputStream(e).use { input -> out.outputStream().use { copyBounded(input, it, MAX_BYTES) } }
                 drawables[name] = out
             }
@@ -315,7 +318,9 @@ object IconPackFormats {
         return String(head, 0, n, Charsets.UTF_8).trimStart('\uFEFF', ' ', '\n', '\r', '\t').startsWith("<")
     }
 
-    private fun isPackage(s: String) = '.' in s && s.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_$]+)+"))
+    private val PACKAGE = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_$]+)+")
+
+    private fun isPackage(s: String) = '.' in s && s.matches(PACKAGE)
 
     /** What an `appfilter.xml` maps. */
     data class AppFilter(
@@ -363,9 +368,12 @@ object IconPackFormats {
         return IconTarget(pkg, cls)
     }
 
+    private val NOT_IN_NAMES = Regex("[^a-z0-9_]")
+    private val UNDERSCORES = Regex("_+")
+
     /** A valid Android resource name for [raw], not among [taken]. */
-    fun drawableName(raw: String, taken: Collection<String> = emptySet()): String {
-        var base = raw.lowercase().replace(Regex("[^a-z0-9_]"), "_").trim('_').replace(Regex("_+"), "_")
+    fun drawableName(raw: String, taken: Set<String> = emptySet()): String {
+        var base = raw.lowercase().replace(NOT_IN_NAMES, "_").trim('_').replace(UNDERSCORES, "_")
         if (base.isEmpty() || !base[0].isLetter()) base = "ic_$base".trimEnd('_')
         var name = base
         var i = 2
@@ -376,8 +384,26 @@ object IconPackFormats {
     // ----- Writing -----
 
     /**
+     * Runs [make] for every item on all processor cores, and [use] with each result on this thread,
+     * in the order of [items]. Works through a few items at a time, so few pictures are in memory at once.
+     */
+    fun <T, R> inParallel(items: List<T>, make: (T) -> R, progress: (Float) -> Unit, use: (T, R) -> Unit) {
+        var done = 0
+        for (some in items.chunked(4 * Runtime.getRuntime().availableProcessors())) {
+            val made = arrayOfNulls<Any?>(some.size)
+            IntStream.range(0, some.size).parallel().forEach { made[it] = make(some[it]) }
+            some.forEachIndexed { i, item ->
+                @Suppress("UNCHECKED_CAST")
+                use(item, made[i] as R)
+                progress(++done / items.size.toFloat())
+            }
+        }
+    }
+
+    /**
      * Turns a picture into what the output stores. On a phone this decodes, scales and
      * re-encodes as PNG; null skips the picture (a vector drawable, a broken file).
+     * Called from several threads at once.
      */
     fun interface Encoder {
         fun png(file: File): ByteArray?
@@ -419,14 +445,13 @@ object IconPackFormats {
 
     private fun writeMiuiIconsInto(set: IconSet, dir: File, encoder: Encoder, progress: (Float) -> Unit): Result {
         val files = miuiIconFiles(set)
+        val folder = File(dir, "res/drawable-xxhdpi").apply { mkdirs() }
         var written = 0
-        files.forEachIndexed { i, (name, drawable) ->
-            val png = set.drawables[drawable]?.let { encoder.png(it) }
+        inParallel(files, { (_, drawable) -> set.drawables[drawable]?.let { encoder.png(it) } }, progress) { (name, _), png ->
             if (png != null) {
-                File(dir, "res/drawable-xxhdpi/$name").apply { parentFile?.mkdirs() }.writeBytes(png)
+                File(folder, name).writeBytes(png)
                 written++
             }
-            progress((i + 1f) / files.size)
         }
         return Result(written, files.size - written)
     }
@@ -475,9 +500,8 @@ object IconPackFormats {
             set.icons.forEach { add(it.second) }
             listOfNotNull(set.back, set.mask, set.upon).forEach { add(it) }
         }
-        used.forEachIndexed { i, d ->
-            set.drawables[d]?.let { encoder.png(it) }?.let { pictures[nameOf(d)] = it }
-            progress((i + 1f) / used.size)
+        inParallel(used.toList(), { d -> set.drawables[d]?.let { encoder.png(it) } }, progress) { d, png ->
+            if (png != null) pictures[nameOf(d)] = png
         }
         if (pictures.isEmpty()) throw NotAnIconPackException("None of the icons could be converted.")
         val filter = StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
@@ -527,15 +551,13 @@ object IconPackFormats {
         val files = miuiIconFiles(set)
         var written = 0
         ZipOutputStream(out.outputStream().buffered()).use { zip ->
-            files.forEachIndexed { i, (name, d) ->
-                val png = set.drawables[d]?.let { encoder.png(it) }
+            inParallel(files, { (_, d) -> set.drawables[d]?.let { encoder.png(it) } }, progress) { (name, _), png ->
                 if (png != null) {
                     zip.putNextEntry(ZipEntry(name).apply { time = 0 })
                     zip.write(png)
                     zip.closeEntry()
                     written++
                 }
-                progress((i + 1f) / files.size)
             }
         }
         if (written == 0) throw NotAnIconPackException("None of the icons could be converted.")

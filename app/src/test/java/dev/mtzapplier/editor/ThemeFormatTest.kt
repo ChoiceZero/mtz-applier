@@ -88,6 +88,16 @@ class ThemeFormatTest {
         )
         assertEquals(1080 to 2400, ImageInfo.size(jpeg))
         assertNull(ImageInfo.size(byteArrayOf(1, 2, 3)))
+
+        // From a file, only its start is read, unless a JPEG's size comes after a long header.
+        val file = Files.createTempFile("pic", ".bin").toFile().apply { deleteOnExit() }
+        fun sizeOf(bytes: ByteArray) = ImageInfo.size(file.apply { writeBytes(bytes) })
+        assertEquals(192 to 100, sizeOf(png + ByteArray(50_000)))
+        assertEquals(1080 to 2400, sizeOf(jpeg))
+        val header = byteArrayOf(0xFF.toByte(), 0xE1.toByte(), 0x75, 0x30) + ByteArray(29_998)
+        assertEquals(1080 to 2400, sizeOf(jpeg.copyOf(2) + header + jpeg.drop(2)))
+        assertNull(sizeOf(jpeg.copyOf(2) + ByteArray(40_000)))
+        assertNull(sizeOf(ByteArray(0)))
     }
 
     @Test

@@ -228,6 +228,35 @@ class IconPackFormatsTest {
     }
 
     @Test
+    fun picturesWhoseNamesClashGetTheirOwnFiles() {
+        val names = listOf("My Icon", "my-icon", "MY_ICON", "my_icon_2")
+        val source = file(
+            "pack.zip",
+            "assets/appfilter.xml" to names.withIndex().joinToString("", "<resources>", "</resources>") { (i, n) ->
+                "<item component=\"ComponentInfo{a.b$i/.Main}\" drawable=\"$n\"/>"
+            }.toByteArray(),
+            *names.mapIndexed { i, n -> "res/drawable-nodpi/$n.png" to byteArrayOf(i.toByte()) }.toTypedArray(),
+        )
+        val set = IconPackFormats.read(source, tempDir(), "pack.zip")
+        assertEquals(listOf("my_icon.png", "my_icon_2.png", "my_icon_3.png", "my_icon_2_2.png"), names.map { set.drawables.getValue(it).name })
+        names.forEachIndexed { i, n -> assertArrayEquals(byteArrayOf(i.toByte()), set.drawables.getValue(n).readBytes()) }
+    }
+
+    @Test
+    fun parallelWorkKeepsTheOrderAndReportsProgress() {
+        val items = (1..200).toList()
+        val got = ArrayList<Pair<Int, Int?>>()
+        val progress = ArrayList<Float>()
+        IconPackFormats.inParallel(items, { if (it % 7 == 0) null else it * 2 }, { progress += it }) { item, made -> got += item to made }
+        assertEquals(items.map { it to if (it % 7 == 0) null else it * 2 }, got)
+        assertEquals(items.map { it / 200f }, progress)
+        assertThrows(IllegalStateException::class.java) {
+            IconPackFormats.inParallel(items, { check(it != 150) }, {}) { _, _ -> }
+        }
+        IconPackFormats.inParallel(emptyList<Int>(), { it }, { error("nothing to do") }) { _, _ -> }
+    }
+
+    @Test
     fun skipsPicturesTheEncoderCantRead() {
         val set = IconPackFormats.read(adwSource(), tempDir(), "pack.zip")
         val out = File(tempDir(), "Pack.mtz")

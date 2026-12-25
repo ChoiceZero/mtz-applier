@@ -96,8 +96,7 @@ object Images {
 
     fun isTransparent(bytes: ByteArray?): Boolean {
         val b = bytes?.let { decode(it, 64) } ?: return false
-        for (y in 0 until b.height) for (x in 0 until b.width) if (b.getPixel(x, y) ushr 24 != 0) return false
-        return true
+        return pixels(b).all { it ushr 24 == 0 }
     }
 
     fun fromDrawable(d: Drawable, size: Int): Bitmap {
